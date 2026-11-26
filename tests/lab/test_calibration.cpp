@@ -16,6 +16,12 @@ P4ImuDiagnostics diag{};
 bool capture_active = false, pending = false, hold = false, drain = true;
 uint8_t mask = 0x15, requested_mask = 0;
 int next_rc = 0, saves = 0, laser_off = 0, report_rc = 0;
+std::vector<sh2_IZroMotionIntent_t> intents;
+int izro_rc = SH2_OK;
+int sh2_setIZro(sh2_IZroMotionIntent_t intent) {
+    intents.push_back(intent);
+    return izro_rc;
+}
 sh2_LabOp pending_op{};
 uint32_t op_started = 0, op_timeout = 0;
 std::vector<std::pair<unsigned, unsigned>> reports;
@@ -76,13 +82,16 @@ std::string start(unsigned faces = 6, lab::CalOwner owner = lab::CalOwner::Tcp) 
     assert(f["code"] == "ACCEPTED"); const auto sid = f["session_id"];
     assert(lab::calibration_blocks_capture()); tick(12);
     assert(cmd()["instruction"] == "ENVIRONMENT");
-    assert(mask == 7 && info.mag_interval_us == 20000 && info.game_interval_us == 50000 && info.rv_interval_us == 100000);
+    assert(mask == 0x17 && info.mag_interval_us == 20000 && info.game_interval_us == 50000 && info.rv_interval_us == 100000);
     assert(!info.mag.present); return sid;
 }
 void movements(unsigned faces = 6) {
     magnetic(3); confirm(); confirm();
     for (unsigned p = 1; p <= faces; ++p) { assert(cmd()["position"] == std::to_string(p)); confirm(); }
-    assert(cmd()["instruction"] == "GYRO_REST"); confirm();
+    assert(cmd()["instruction"] == "GYRO_PLACE"); confirm();
+    assert(intents.back() == SH2_IZRO_MI_STATIONARY_NO_VIBRATION);
+    assert(cmd()["instruction"] == "GYRO_HOLD"); confirm();
+    assert(intents.back() == SH2_IZRO_MI_UNKNOWN);
     assert(cmd()["instruction"] == "MAG_ROLL"); confirm(); confirm(); confirm();
     assert(cmd()["state"] == "READY_TO_SAVE");
 }
@@ -128,7 +137,7 @@ int main() {
         info.mag.present = false; assert(confirm()["code"] == "MAG_STALE");
         magnetic(0); confirm(); // Observation needs fresh report, not high quality.
         for (unsigned i = 0; i < faces; ++i) confirm();
-        confirm(); confirm(); confirm(); confirm(); // Rest + roll/pitch/yaw, still low.
+        confirm(); confirm(); confirm(); confirm(); confirm(); // Place + rest + roll/pitch/yaw, still low.
         assert(cmd()["round"] == "2" && cmd()["instruction"] == "MAG_ROLL");
         magnetic(3); tick(); assert(cmd()["instruction"] == "MAG_ROLL");
         confirm(); confirm(); confirm(); assert(cmd()["state"] == "READY_TO_SAVE");
@@ -163,6 +172,19 @@ int main() {
         lab::calibration_disconnect(lab::CalOwner::Tcp);
         restored("SAVED"); assert(saves == previous_saves+1 && cmd()["dcd"] == "SAVED");
         cmd("CAL_IMU SAVE " + sid); assert(saves == previous_saves+1);
+    }
+    for (bool fail_write : {false, true}) {
+        start(4);
+        magnetic(); confirm(); confirm();
+        for (unsigned face = 0; face < 4; ++face) confirm();
+        izro_rc = fail_write ? SH2_ERR_IO : SH2_OK;
+        auto reply = confirm();
+        assert(intents.back() == SH2_IZRO_MI_STATIONARY_NO_VIBRATION);
+        if (fail_write) assert(reply["code"] == "IZRO_FAILED");
+        else lab::calibration_disconnect(lab::CalOwner::Tcp);
+        izro_rc = SH2_OK;
+        restored(fail_write ? "ERROR" : "CANCELLED");
+        assert(intents.back() == SH2_IZRO_MI_UNKNOWN);
     }
     auto sid = start(); movements(); hold = true;
     cmd("CAL_IMU SAVE " + sid); tick(450); hold = false; tick(450);
