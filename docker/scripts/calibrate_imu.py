@@ -18,6 +18,8 @@ INSTRUCTIONS = {
     "ENVIRONMENT": "Afaste a trena montada de estruturas magnéticas, PC e monitores. Enter confirma o ambiente.",
     "OBSERVE_MAG": "Observe o status Magnetic Field abaixo. Enter confirma que está acompanhando o indicador recente.",
     "ACCEL_POSITION": "Oriente em uma posição distinta e mantenha por ~1 s. Sugestão: faces de um cubo, em qualquer ordem. Enter confirma esta posição.",
+    "GYRO_PLACE": "Apoie a trena em uma superfície estável e sem vibração. Quando estiver imóvel, pressione Enter.",
+    "GYRO_HOLD": "Mantenha a trena imóvel por 2–3 s. Pressione Enter antes de voltar a movê-la.",
     "GYRO_REST": "Apoie em superfície imóvel por ~2–3 s. Enter confirma que realizou o repouso.",
     "MAG_ROLL": "Gire ~180° e volte ao início em roll, em ~2 s. Enter confirma este eixo.",
     "MAG_PITCH": "Gire ~180° e volte ao início em pitch, em ~2 s. Enter confirma este eixo.",

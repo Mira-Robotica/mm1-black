@@ -21,6 +21,8 @@ uint32_t drain_started = 0, drain_baseline = 0;
 unsigned stage = 0, position = 0, positions = 6, axis = 0, round = 0, setup = 0;
 uint8_t original_mask = 0, effective_mask = 0;
 bool have_original = false, restore_failed = false, stop_requested = false;
+constexpr uint8_t kManualCalMask = SH2_CAL_ACCEL | SH2_CAL_GYRO | SH2_CAL_MAG | 0x10; // On Table Cal
+bool stationary_intent = false;
 bool save_sent = false;
 int last_rc = SH2_OK;
 const char *failed_op = "NONE";
@@ -64,7 +66,7 @@ const char *instruction()
     case 1: return "ENVIRONMENT";
     case 2: return "OBSERVE_MAG";
     case 3: return "ACCEL_POSITION";
-    case 4: return "GYRO_REST";
+    case 4: return stationary_intent ? "GYRO_HOLD" : "GYRO_PLACE";
     case 5: return axis == 0 ? "MAG_ROLL" : axis == 1 ? "MAG_PITCH" : "MAG_YAW";
     case 6: return "SAVE_DCD";
     }
@@ -122,7 +124,7 @@ void complete_operation()
     }
     if (completed == Op::Verify || completed == Op::VerifyRestore) {
         if (rc == SH2_OK) effective_mask = mask;
-        const uint8_t expected = completed == Op::Verify ? 7 : original_mask;
+        const uint8_t expected = completed == Op::Verify ? kManualCalMask : original_mask;
         if (rc == SH2_OK && mask != expected) {
             rc = last_rc = SH2_ERR_HUB;
             if (completed == Op::Verify) verify_rc = rc;
@@ -146,7 +148,7 @@ void configure_tick()
     if (phase == Phase::Preparing) {
         switch (setup) {
         case 0: if (!start_op(Op::ReadOriginal, SH2_LAB_GET_CAL)) end_session("ERROR", "SH2_BUSY"); return;
-        case 1: if (!start_op(Op::Configure, SH2_LAB_SET_CAL, 7)) end_session("ERROR", "SH2_BUSY"); return;
+        case 1: if (!start_op(Op::Configure, SH2_LAB_SET_CAL, kManualCalMask)) end_session("ERROR", "SH2_BUSY"); return;
         case 2: if (!start_op(Op::Verify, SH2_LAB_GET_CAL)) end_session("ERROR", "SH2_BUSY"); return;
         case 3: rc = p4_imu_lab_report(SH2_ROTATION_VECTOR, 100000); break;
         case 4: rc = p4_imu_lab_report(SH2_GAME_ROTATION_VECTOR, 50000); break;
@@ -184,6 +186,12 @@ void configure_tick()
             }
             break;
         case 4: rc = p4_imu_lab_report(SH2_ROTATION_VECTOR, 20000); break;
+        case 5:
+            if (stationary_intent) {
+                rc = sh2_setIZro(SH2_IZRO_MI_UNKNOWN);
+                if (rc == SH2_OK) stationary_intent = false;
+            }
+            break;
         default:
             p4_imu_lab_invalidate();
             if (!p4_imu_ok()) restore_failed = true;
@@ -196,24 +204,37 @@ void configure_tick()
         ++setup;
     }
 }
-void confirm_step()
+const char *confirm_step()
 {
+    if (stage == 4) {
+        const bool entering_rest = !stationary_intent;
+        // Even an unsuccessful write may have reached the hub. Clear it on exit.
+        stationary_intent = true;
+        last_rc = sh2_setIZro(entering_rest ? SH2_IZRO_MI_STATIONARY_NO_VIBRATION : SH2_IZRO_MI_UNKNOWN);
+        if (last_rc != SH2_OK) {
+            failed_op = "IZRO"; failed_rc = last_rc;
+            end_session("ERROR", "IZRO_FAILED");
+            return "IZRO_FAILED";
+        }
+        stationary_intent = entering_rest;
+    }
     confirmed = step;
     switch (stage) {
     case 1: stage = 2; break;
     case 2: stage = 3; position = 1; break;
     case 3: if (position < positions) ++position; else stage = 4; break;
-    case 4: rotations(); return;
+    case 4: if (!stationary_intent) { rotations(); return "CONFIRMED"; } break;
     case 5:
         if (axis < 2) ++axis;
         else if (magnetic_ready()) {
             stage = 6; phase = Phase::Ready; step = 0; // SAVE uses the session, not a confirmation ID.
-            return;
+            return "CONFIRMED";
         }
-        else { rotations(); return; }
+        else { rotations(); return "CONFIRMED"; }
         break;
     }
     ++step;
+    return "CONFIRMED";
 }
 long age(const P4ImuFeedback &f) { return f.present ? (long)(uint32_t)(millis()-f.received_ms) : -1; }
 int quality(const P4ImuFeedback &f) { return f.present ? f.status : -1; }
@@ -294,6 +315,7 @@ void calibration_tick()
     const auto diag = p4_imu_diagnostics();
     if (diag.resets != resets) {
         resets = diag.resets;
+        stationary_intent = false; // The hub starts with unknown motion intent after reset.
         if (calibration_busy() || restore_failed) {
             sh2_lab_abort(); operation = Op::None; restore_failed = false;
             if (phase == Phase::Saving) dcd = "UNKNOWN";
@@ -359,7 +381,7 @@ void calibration_command(const char *line, CalOwner source, char *out, size_t si
             if (id <= confirmed) code = "DUPLICATE";
             else if (phase != Phase::Movements || id != step || stop_requested) code = "STEP_MISMATCH";
             else if (stage == 2 && !fresh(p4_imu_lab_info().mag)) code = "MAG_STALE";
-            else { confirm_step(); code = "CONFIRMED"; }
+            else code = confirm_step();
         } else if (save_sent) code = "SAVE_ALREADY_SENT";
         else if (phase != Phase::Ready) code = "NOT_READY_TO_SAVE";
         else if (!fresh(p4_imu_lab_info().mag)) code = "MAG_STALE";
