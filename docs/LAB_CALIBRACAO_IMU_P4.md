@@ -33,7 +33,7 @@ python3 docker/scripts/calibrate_imu.py --host 192.168.0.10 --log docker/data/ca
 1. **Ambiente:** afaste a trena montada de fontes de interferência magnética, como estruturas metálicas magnéticas, PC e monitores. Confirme com Enter.
 2. **Observar Magnetic Field:** acompanhe o status do magnetômetro. Enter só é aceito com relatório recente; não é necessário status alto nesta etapa.
 3. **Acelerômetro:** faça as 4–6 posições escolhidas, mantendo cada uma por aproximadamente 1 s. As faces de um cubo são uma sugestão; ordem e alinhamento exato não são obrigatórios. Confirme cada posição separadamente.
-4. **Giroscópio:** apoie a trena numa superfície imóvel por aproximadamente 2–3 s e confirme o repouso.
+4. **Giroscópio:** apoie a trena em uma superfície estável sem vibração e confirme que está imóvel. O firmware envia a intenção de repouso via `sh2_setIZro`. Mantenha-a imóvel por 2–3 s e confirme novamente para enviar a intenção desconhecida antes de movimentar a trena.
 5. **Magnetômetro:** realize roll, pitch e yaw separadamente: gire aproximadamente 180° e volte ao início, em aproximadamente 2 s por eixo. Confirme cada movimento. Após yaw, se o status magnético não estiver recente em 2 ou 3, o guia apresenta uma nova rodada com novos identificadores. Qualidade alta antecipada não dispensa nenhum movimento.
 6. **Salvar DCD:** digite **`salvar`**, depois de concluir os movimentos e observar qualidade magnética recente em 2 ou 3. Enter não salva. Aguarde `dcd=SAVED` e o término da restauração.
 
@@ -61,7 +61,7 @@ Respostas são uma linha ASCII `# OK CAL_IMU action=... code=...` ou `# ERR CAL_
 Campos principais:
 
 - `state`: `IDLE`, `CALIBRATING`, `READY_TO_SAVE`, `SAVING`. `phase` distingue `PREPARING`, `RESTORING` e `NONE`; a sessão permanece exclusiva durante preparação/restauração.
-- `instruction`: `ENVIRONMENT`, `OBSERVE_MAG`, `ACCEL_POSITION`, `GYRO_REST`, `MAG_ROLL`, `MAG_PITCH`, `MAG_YAW`, `SAVE_DCD`, além dos estados de espera. `stage`, `position`, `positions`, `round`, `step_id` e `confirmed` contextualizam a instrução; `allowed` informa as ações permitidas. Na etapa de SAVE, `step_id=0`: a gravação usa somente `session_id` e não é uma confirmação de movimento.
+- `instruction`: `ENVIRONMENT`, `OBSERVE_MAG`, `ACCEL_POSITION`, `GYRO_PLACE`, `GYRO_HOLD`, `MAG_ROLL`, `MAG_PITCH`, `MAG_YAW`, `SAVE_DCD`, além dos estados de espera. `stage`, `position`, `positions`, `round`, `step_id` e `confirmed` contextualizam a instrução; `allowed` informa as ações permitidas. Na etapa de SAVE, `step_id=0`: a gravação usa somente `session_id` e não é uma confirmação de movimento.
 - `mag_*`, `game_*` e `rv_*`: status, idade de recepção local em ms, geração e sequência. Status/idade `-1` indicam ausência; idade maior ou igual a `fresh_ms` indica dado desatualizado. Duplicatas de sequência não renovam a idade. Não são timestamps sincronizados de aquisição.
 - `result`: `NONE`, `SAVED`, `CANCELLED`, `TIMEOUT`, `ERROR`. `detail` explica a causa, conservada após voltar a IDLE. `dcd`: `NOT_SAVED`, `PENDING`, `SAVED`, `FAILED`, `UNKNOWN`, independente da restauração.
 - `read_rc`, `config_rc`, `verify_rc`, `save_rc`, `restore_rc`: retornos SH-2; 1 significa ainda não concluído, 0 sucesso, valores negativos erro (`-5` rejeição pelo hub, `-6` timeout). `rc` é o retorno mais recente, inclusive configuração de relatórios. `original_mask`, `effective_mask`, taxas iniciais/atuais, qualidade RV inicial e `part/build/version` registram a configuração e identificação.
@@ -80,7 +80,7 @@ Continue confirmando a etapa anunciada. Não copie uma sequência fixa de IDs de
 
 ## Configuração, prazos e persistência
 
-Ao preparar, o firmware lê a máscara ME original, habilita a máscara manual `0x07` (acelerômetro, giroscópio, magnetômetro) e confere a leitura de volta. Preserva também os bits planar/on-table na máscara original para restaurá-los no final. Não chama `sh2_startCal()`/`sh2_finishCal()`.
+Ao preparar, o firmware lê a máscara ME original, habilita a máscara manual `0x17` (acelerômetro, giroscópio, magnetômetro e On Table Cal) e confere a leitura de volta. Preserva também os bits planar/on-table na máscara original para restaurá-los no final. Não chama `sh2_startCal()`/`sh2_finishCal()`.
 
 Taxas solicitadas na calibração: Magnetic Field **50 Hz** (`20000 us`), Game RV 20 Hz (`50000 us`) e RV 10 Hz (`100000 us`). O magnetômetro segue a exigência do procedimento; as outras taxas são escolhas iniciais a validar no transporte real. Uma leitura SHTP vazia após a configuração estabelece a barreira de feedback; todos os caches são invalidados e somente relatórios posteriores contam. Falha de drenagem termina com `IMU_BACKLOG`.
 
