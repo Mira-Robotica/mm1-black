@@ -13,6 +13,16 @@ Para a execução física, acrescente `execution_mode:=hardware robot_ip:=<IP_DO
 
 Cada execução começa em (J5, J6, J7) = (0°, 90°, 270°) e percorre três ciclos de 164 etapas, com um único lote inicial. O Experimento 2 segue até o final sem ímã. No Experimento 3, use um terminal interativo do Compose. Comece sem ímã. Após o primeiro ciclo, posicione o ímã no tripé e pressione Enter. Após o segundo, retire o ímã e pressione Enter. Os eventos `pause_start` e `pause_confirmed` identificam as intervenções no JSONL.
 
+## Experimento 6 — varredura alternada sem ímã
+
+Prévia em RViz a partir de `mm1-black`:
+
+```bash
+docker compose -f docker/compose.experiment.yaml run --rm experiment roslaunch mm1_experiment experiment_6.launch
+```
+
+Para a coleta física, use os mesmos argumentos de hardware do Experimento 2. Em cada varredura com J7 fixa, J5 percorre 0° a 315° em passos de 45° no primeiro anel (J6 = 120°), volta de 315° a 0° no segundo (90°) e continua alternando nos três seguintes (60°, 30° e 0°). Na passagem entre anéis, J5 conserva o ângulo final enquanto J6 muda. Cada varredura recomeça no sentido do Experimento 2. São 493 paradas, com cinco pedidos de captura da IMU por parada.
+
 ## Piloto de 43 poses
 
 O coordenador `scripts/experiment.py` importa o cliente `status.py` e reutiliza
