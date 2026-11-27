@@ -6,13 +6,16 @@ import termios
 import time
 
 
-def build_targets():
+def build_targets(alternate_direction=False):
     j7 = 270
     targets = [(0, 0, 0, 0, 0, 90, j7)]
     for _cycle in range(3):
         for _roll in range(4):
-            for j6 in (120, 90, 60, 30, 0):
-                for j5 in range(0, 360, 45):
+            for ring, j6 in enumerate((120, 90, 60, 30, 0)):
+                azimuths = range(0, 360, 45)
+                if alternate_direction and ring % 2:
+                    azimuths = reversed(azimuths)
+                for j5 in azimuths:
                     targets.append((0, 0, 0, 0, j5, j6, j7))
             j7 += 90
             targets.append((0, 0, 0, 0, 0, 90, j7))

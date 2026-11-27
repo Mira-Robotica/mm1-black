@@ -299,7 +299,7 @@ def main(argv=None, experiment_number=None):
     except ValueError as exc:
         parser.error(str(exc))
     if experiment_number:
-        robot.poses = protocol.build_targets()
+        robot.poses = protocol.build_targets(alternate_direction=experiment_number == 6)
     if not 1 <= args.captures_per_pose <= 20:
         parser.error("captures-per-pose must be between 1 and 20")
     if not 1 <= args.first_capture_id <= 0xFFFFFFFF - len(robot.poses) * args.captures_per_pose + 1:
@@ -323,7 +323,7 @@ def main(argv=None, experiment_number=None):
             robot = (hardware_robot(track_roll=bool(experiment_number))
                      if args.execution_mode == "hardware" else RvizRobot())
             if experiment_number:
-                robot.poses = protocol.build_targets()
+                robot.poses = protocol.build_targets(alternate_direction=experiment_number == 6)
             metadata["robot_parameters"] = rospy.get_param("~", {})
             if args.execution_mode == "hardware":
                 metadata["motion_parameters"] = {key: getattr(robot, key) for key in (
