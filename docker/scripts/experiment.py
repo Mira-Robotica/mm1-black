@@ -320,7 +320,7 @@ def main(argv=None, experiment_number=None):
             rospy.init_node("mm1_experiment")
             rospy.set_param("~hold_sec", args.hold_sec)
             rospy.set_param("~first_tilt_deg", args.first_tilt_deg)
-            robot = (hardware_robot(track_roll=bool(experiment_number))
+            robot = (hardware_robot(track_roll=bool(experiment_number), alternate_direction=experiment_number == 6)
                      if args.execution_mode == "hardware" else RvizRobot())
             if experiment_number:
                 robot.poses = protocol.build_targets(alternate_direction=experiment_number == 6)

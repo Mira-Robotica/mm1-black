@@ -77,7 +77,7 @@ class RvizRobot(SimulatedRobot):
         return state
 
 
-def hardware_robot(track_roll=False):
+def hardware_robot(track_roll=False, alternate_direction=False):
     import rospy
     from kinova_spherical_sweep import KinovaSphericalSweep
 
@@ -184,7 +184,10 @@ def hardware_robot(track_roll=False):
                     self.roll_expected = max(0.0, delta)
                 target = list(target)
                 target[6] = current + delta
-            self.send_pose(target, track_j5=index > 0)
+            direction = 1
+            if alternate_direction and index and angular_delta(target[4], self.poses[index - 1][4]) < 0:
+                direction = -1
+            self.send_pose(target, track_j5=index > 0, j5_direction=direction)
             self.hold_pose(target)
             self.snapshot()
 

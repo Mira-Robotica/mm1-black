@@ -120,7 +120,7 @@ class HardwareAdapterTests(unittest.TestCase):
         self.robot.send_pose = Mock()
         self.robot.hold_pose = Mock()
         self.robot.move_and_settle([0.] * 7, 1)
-        self.robot.send_pose.assert_called_once_with([0.] * 7, track_j5=True)
+        self.robot.send_pose.assert_called_once_with([0.] * 7, track_j5=True, j5_direction=1)
         self.robot.hold_pose.assert_called_once_with([0.] * 7)
 
 
