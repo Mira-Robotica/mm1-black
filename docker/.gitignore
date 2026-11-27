@@ -20,3 +20,6 @@ __pycache__/
 
 # Experimento 5, coleta de 27/11/2026 (UTC).
 !data/experiment-2026-11-27T18-12-38.296429Z.jsonl
+
+# Experimento 6, coleta de 27/11/2026 (UTC).
+!data/experiment-2026-11-27T21-24-38.393851Z.jsonl
