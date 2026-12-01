@@ -2,6 +2,8 @@
 
 ## Experimentos 2 e 3 do PFC (numeração atual)
 
+Na monografia, o capítulo 4 (Aparato experimental) descreve o manipulador, o suporte e a comunicação com a trena. As seções 5.2.2 e 5.2.3 (Metodologia) descrevem as sequências executadas pelos dois comandos abaixo. As seções 6.4 e 6.5 apresentam os resultados correspondentes.
+
 A partir de `mm1-black`, execute a prévia do experimento desejado:
 
 ```bash
